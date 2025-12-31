@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShayanQuiz | Enterprise LMS</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --p: #4f46e5; --bg: #f8fafc; --white: #ffffff; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: #1e293b; }
+        .hidden { display: none !important; }
+        header { background: var(--white); padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .container { max-width: 1100px; margin: 30px auto; padding: 0 20px; }
+        .card { background: var(--white); border-radius: 16px; padding: 25px; margin-bottom: 20px; border: 1px solid #e2e8f0; position: relative; }
+        
+        /* Code Snippet Style */
+        .code-box { background: #1e293b; color: #38bdf8; padding: 15px; border-radius: 10px; font-family: monospace; margin-bottom: 20px; white-space: pre-wrap; font-size: 14px; border-left: 4px solid var(--p); }
+        
+        /* Options */
+        .opt-btn { width: 100%; padding: 15px; border: 2px solid #f1f5f9; border-radius: 12px; margin-bottom: 10px; background: white; text-align: left; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .opt-btn.active { border-color: var(--p); background: #f5f3ff; color: var(--p); }
+        .nav-btns { display: flex; justify-content: space-between; margin-top: 20px; }
+        .timer-ui { background: #fee2e2; color: #ef4444; padding: 8px 15px; border-radius: 20px; font-weight: 800; }
+
+        /* Admin Layout */
+        .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        input, textarea { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; }
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-p { background: var(--p); color: white; }
+        .btn-sec { background: #e2e8f0; color: #475569; }
+
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        .cheat-tag { background: #fff1f2; color: #e11d48; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h2 style="color:var(--p)">SAMF<span style="font-weight:200">QUIZ Pro</span></h2>
+    <div>
+        <span id="cheat-warn" class="hidden" style="color:red; font-weight:bold; margin-right:15px">⚠️ TAB SWITCH DETECTED</span>
+        <button class="btn btn-p" onclick="adminAuth()"><i class="fas fa-user-shield"></i> Admin Panel</button>
+    </div>
+</header>
+
+<div class="container">
+    <section id="view-home">
+        <h1>Active Courses</h1>
+        <div id="quiz-list-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:20px; margin-top:20px"></div>
+    </section>
+
+    <section id="view-player" class="hidden">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
+                <span id="p-step" style="font-weight:800; color:var(--p)"></span>
+                <div class="timer-ui" id="p-timer">00:00</div>
+            </div>
+            <h2 id="p-question" style="margin-bottom:15px"></h2>
+            <div id="p-code" class="code-box hidden"></div>
+            <div id="p-options"></div>
+            <div class="nav-btns">
+                <button class="btn btn-sec" id="p-back" onclick="move(-1)">Back</button>
+                <button class="btn btn-p" id="p-next" onclick="move(1)">Next</button>
+                <button class="btn" style="background:#10b981; color:white" id="p-sub" onclick="submitExam()">Final Submit</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="view-admin" class="hidden">
+        <div class="admin-grid">
+            <div class="card">
+                <h3><i class="fas fa-cog"></i> Admin Settings</h3>
+                <div style="margin-top:15px">
+                    <label>Change Admin User</label>
+                    <input type="text" id="set-user" placeholder="New Username">
+                    <label>Change Admin Pass</label>
+                    <input type="password" id="set-pass" placeholder="New Password">
+                    <button class="btn btn-p" style="width:100%; margin-top:10px" onclick="updateCreds()">Update Login Info</button>
+                </div>
+                <hr style="margin:20px 0">
+                <h3><i class="fas fa-plus"></i> Quick Add Quiz</h3>
+                <input type="text" id="new-quiz-name" placeholder="Course Name">
+                <div id="questions-builder"></div>
+                <button class="btn btn-sec" style="width:100%; margin-top:10px" onclick="addField()">+ Add Question</button>
+                <button class="btn btn-p" style="width:100%; margin-top:10px" onclick="uploadQuiz()">Save to Cloud</button>
+            </div>
+
+            <div class="card">
+                <h3>Pass vs Fail Ratio</h3>
+                <canvas id="statChart" style="max-height: 200px;"></canvas>
+                <div id="admin-stats-summary" style="margin-top:20px; display:flex; justify-content:space-around; text-align:center">
+                    <div><h4>Total</h4><h2 id="tot-s">0</h2></div>
+                    <div style="color:#10b981"><h4>Pass</h4><h2 id="tot-p">0</h2></div>
+                    <div style="color:#ef4444"><h4>Fail</h4><h2 id="tot-f">0</h2></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+            <h3>Student Logs & Results</h3>
+            <div style="overflow-x:auto">
+                <table>
+                    <thead><tr><th>Student</th><th>Course</th><th>Score</th><th>Status</th><th>Tab Switched?</th><th>Date</th></tr></thead>
+                    <tbody id="res-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <button class="btn btn-sec" onclick="location.reload()">Exit Admin</button>
+    </section>
+</div>
+
+<script>
+    const API_URL = "https://sheetdb.io/api/v1/kolg9vtd6co0x";
+    let db = [], currentSet = [], responses = {}, idx = 0, clock = null, sName = "", tabSwitches = 0;
+    
+    // Login State
+    let adminUser = localStorage.getItem('admU') || 'admin';
+    let adminPass = localStorage.getItem('admP') || 'shayan123';
+
+    async function sync() {
+        try {
+            const res = await fetch(API_URL);
+            db = await res.json();
+            renderHome();
+        } catch(e) { console.error("Sync Failed"); }
+    }
+
+    function renderHome() {
+        const courses = [...new Set(db.map(q => q.Course))];
+        document.getElementById('quiz-list-grid').innerHTML = courses.map(c => `
+            <div class="card" onclick="startExam('${c}')" style="cursor:pointer">
+                <h3 style="color:var(--p)">${c}</h3>
+                <p>${db.filter(x => x.Course === c).length} Shuffled Questions</p>
+            </div>
+        `).join('');
+    }
+
+    // Exam Player
+    function startExam(name) {
+        let raw = db.filter(q => q.Course === name);
+        // Randomize questions for each student
+        currentSet = raw.sort(() => Math.random() - 0.5);
+        
+        Swal.fire({ title: 'Full Name', input: 'text', required: true }).then(r => {
+            if(r.value) { 
+                sName = r.value; idx = 0; responses = {}; tabSwitches = 0;
+                show('player'); renderQ(); startTimer();
+                setupAntiCheat();
+            }
+        });
+    }
+
+    function setupAntiCheat() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                tabSwitches++;
+                document.getElementById('cheat-warn').classList.remove('hidden');
+                Swal.fire('Cheating Detected!', 'Aapne tab switch kiya hai. Yeh report admin ko jayegi.', 'warning');
+            }
+        });
+    }
+
+    function renderQ() {
+        const q = currentSet[idx];
+        document.getElementById('p-step').innerText = `Question ${idx + 1} of ${currentSet.length}`;
+        document.getElementById('p-question').innerText = q.Question;
+        
+        const codeBox = document.getElementById('p-code');
+        if(q.CodeSnippet) { codeBox.innerText = q.CodeSnippet; codeBox.classList.remove('hidden'); }
+        else { codeBox.classList.add('hidden'); }
+
+        const opts = [q.Opt1, q.Opt2, q.Opt3, q.Opt4];
+        document.getElementById('p-options').innerHTML = opts.map(o => `
+            <button class="opt-btn ${responses[idx] === o ? 'active' : ''}" onclick="pick('${o}')">${o}</button>
+        `).join('');
+
+        document.getElementById('p-back').classList.toggle('hidden', idx === 0);
+        document.getElementById('p-next').classList.toggle('hidden', idx === currentSet.length -1);
+        document.getElementById('p-sub').classList.toggle('hidden', idx !== currentSet.length -1);
+    }
+
+    function pick(v) { responses[idx] = v; renderQ(); }
+    function move(d) { idx += d; renderQ(); }
+
+    function startTimer() {
+        let sec = currentSet.length * 60; 
+        clock = setInterval(() => {
+            sec--;
+            let m = Math.floor(sec/60), s = sec%60;
+            document.getElementById('p-timer').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+            if(sec <= 0) submitExam();
+        }, 1000);
+    }
+
+    async function submitExam() {
+        clearInterval(clock);
+        let correct = 0;
+        currentSet.forEach((q, i) => { if(responses[i] === q.Correct) correct++; });
+        let p = ((correct / currentSet.length) * 100).toFixed(0);
+        
+        const result = { 
+            name: sName, quiz: currentSet[0].Course, 
+            correct, total: currentSet.length, percent: p + '%', 
+            status: p >= 50 ? 'PASS' : 'FAIL', 
+            switches: tabSwitches > 0 ? `YES (${tabSwitches})` : 'NO',
+            date: new Date().toLocaleString() 
+        };
+        
+        Swal.fire({ title: 'Saving...', didOpen: () => Swal.showLoading() });
+        await fetch(`${API_URL}?sheet=results`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ data: [result] }) });
+        location.reload();
+    }
+
+    // Admin
+    function updateCreds() {
+        const u = document.getElementById('set-user').value;
+        const p = document.getElementById('set-pass').value;
+        if(u && p) {
+            localStorage.setItem('admU', u);
+            localStorage.setItem('admP', p);
+            Swal.fire('Success', 'Credentials Updated!', 'success');
+        }
+    }
+
+    async function adminAuth() {
+        const { value: formValues } = await Swal.fire({
+            title: 'Admin Login',
+            html: '<input id="swal-u" class="swal2-input" placeholder="User"><input id="swal-p" type="password" class="swal2-input" placeholder="Pass">',
+            preConfirm: () => [document.getElementById('swal-u').value, document.getElementById('swal-p').value]
+        });
+        if(formValues[0] === adminUser && formValues[1] === adminPass) { show('admin'); loadResults(); }
+        else { Swal.fire('Error', 'Invalid Login', 'error'); }
+    }
+
+    async function loadResults() {
+        const res = await fetch(`${API_URL}?sheet=results`);
+        const data = await res.json();
+        let p = 0, f = 0;
+        document.getElementById('res-table-body').innerHTML = data.reverse().map(r => {
+            if(r.status === 'PASS') p++; else f++;
+            return `<tr>
+                <td>${r.name}</td><td>${r.quiz}</td><td>${r.correct}/${r.total}</td>
+                <td style="color:${r.status==='PASS'?'green':'red'}"><b>${r.status}</b></td>
+                <td>${r.switches === 'NO' ? 'None' : '<span class="cheat-tag">'+r.switches+'</span>'}</td>
+                <td>${r.date}</td>
+            </tr>`;
+        }).join('');
+        document.getElementById('tot-s').innerText = data.length;
+        document.getElementById('tot-p').innerText = p;
+        document.getElementById('tot-f').innerText = f;
+        new Chart(document.getElementById('statChart'), { type: 'doughnut', data: { labels: ['Pass', 'Fail'], datasets: [{ data: [p, f], backgroundColor: ['#10b981', '#ef4444'] }] } });
+    }
+
+    function addField() {
+        const div = document.createElement('div');
+        div.className = 'q-input-group';
+        div.innerHTML = `<input type="text" class="in-q" placeholder="Question"><textarea class="in-code" placeholder="Code Snippet (Optional)"></textarea><input type="text" class="in-o1" placeholder="Opt 1"><input type="text" class="in-o2" placeholder="Opt 2"><input type="text" class="in-o3" placeholder="Opt 3"><input type="text" class="in-o4" placeholder="Opt 4"><input type="text" class="in-c" placeholder="Correct Answer">`;
+        document.getElementById('questions-builder').appendChild(div);
+    }
+
+    async function uploadQuiz() {
+        const title = document.getElementById('new-quiz-name').value;
+        const blocks = document.getElementsByClassName('q-input-group');
+        let data = [];
+        for(let b of blocks) {
+            data.push({ id: Date.now()+Math.random(), Course: title, Question: b.querySelector('.in-q').value, CodeSnippet: b.querySelector('.in-code').value, Opt1: b.querySelector('.in-o1').value, Opt2: b.querySelector('.in-o2').value, Opt3: b.querySelector('.in-o3').value, Opt4: b.querySelector('.in-o4').value, Correct: b.querySelector('.in-c').value, Min:0, Sec:60 });
+        }
+        await fetch(API_URL, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ data }) });
+        location.reload();
+    }
+
+    function show(id) {
+        ['home', 'player', 'admin'].forEach(v => document.getElementById(`view-${v}`).classList.add('hidden'));
+        document.getElementById(`view-${id}`).classList.remove('hidden');
+    }
+
+    sync();
+</script>
+</body>
+</html>
